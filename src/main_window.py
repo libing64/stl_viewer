@@ -28,7 +28,6 @@ class GLWidget(QOpenGLWidget):
 
     def initializeGL(self):
         """初始化OpenGL"""
-        glutInit()  # 初始化GLUT
         self.renderer.initialize_gl(self.width(), self.height())
 
     def paintGL(self):

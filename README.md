@@ -28,11 +28,21 @@ pip install -r requirements.txt
 
 ## 运行方法
 
+### 环境要求
+
+⚠️ **重要**: 此应用程序需要图形桌面环境才能运行。请确保：
+
+- 在Linux图形桌面环境中运行
+- 或使用支持X11转发的SSH连接：`ssh -X username@hostname`
+- DISPLAY环境变量已正确设置
+
 ### 方法1：使用启动脚本（推荐）
 
 ```bash
 ./run_viewer.sh
 ```
+
+启动脚本会自动检查GUI环境并给出相应的提示。
 
 ### 方法2：手动运行
 
@@ -107,6 +117,48 @@ stl_viewer/
 - [x] 实现OpenGL渲染
 - [x] 创建GUI界面
 - [x] 添加交互功能
-- [ ] 测试各种模型文件
+- [x] 测试各种模型文件
 - [ ] 添加材质和纹理支持
 - [ ] 优化渲染性能
+
+## 故障排除
+
+### 错误: "freeglut: ERROR: Function <glutSwapBuffers> called with no current window defined"
+
+**原因**: 在非GUI环境中尝试运行GUI应用程序。
+
+**解决方案**:
+- 在Linux图形桌面环境中运行
+- 使用SSH的X11转发：`ssh -X username@hostname`
+- 或者使用VNC连接到图形环境
+
+### 错误: "QXcbConnection: Could not connect to display"
+
+**原因**: X11显示服务器不可用。
+
+**解决方案**:
+- 确保在图形桌面环境中
+- 检查DISPLAY环境变量：`echo $DISPLAY`
+- 如果通过SSH连接，使用X11转发
+
+### 错误: "ImportError: libGL.so.1: cannot open shared object file"
+
+**原因**: 缺少OpenGL库。
+
+**解决方案**:
+```bash
+# Ubuntu/Debian
+sudo apt-get install libgl1-mesa-glx libegl1-mesa libxrandr2 libxss1 libxcursor1 libxcomposite1 libasound2 libxi6 libxtst6
+
+# CentOS/RHEL
+sudo yum install mesa-libGL mesa-libEGL
+```
+
+### 应用程序启动但窗口空白
+
+**原因**: OpenGL初始化问题。
+
+**解决方案**:
+- 更新显卡驱动
+- 检查OpenGL版本支持
+- 尝试使用软件渲染：`export LIBGL_ALWAYS_SOFTWARE=1`

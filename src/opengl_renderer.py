@@ -111,8 +111,6 @@ class OpenGLRenderer:
         if self.mesh:
             self._render_mesh()
 
-        glutSwapBuffers()
-
     def _render_mesh(self):
         """渲染网格"""
         glBegin(GL_TRIANGLES)
