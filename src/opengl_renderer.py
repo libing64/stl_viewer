@@ -7,6 +7,7 @@ from OpenGL.GLUT import *
 from OpenGL.GLU import *
 from OpenGL.GL.ARB.vertex_buffer_object import *
 from model_loader import Mesh
+from model_optimizer import optimize_mesh
 import math
 
 
@@ -196,30 +197,104 @@ class OpenGLRenderer:
 
         # 如果三角形数量超过限制，进行简化
         if original_triangles > self.max_triangles:
-            print(f"模型过大 ({original_triangles} 三角形)，进行简化...")
-            self._simplify_mesh()
+            print(f"模型过大 ({original_triangles} 三角形)，进行智能简化...")
+            self._simplify_mesh_advanced()
             simplified_triangles = len(self.mesh.indices) // 3
-            print(f"简化后: {simplified_triangles} 三角形")
+            print(f"简化后: {simplified_triangles} 三角形 (减少{((original_triangles-simplified_triangles)/original_triangles*100):.1f}%)")
 
-    def _simplify_mesh(self):
-        """简化网格以提高性能"""
+    def _simplify_mesh_advanced(self):
+        """使用高级算法简化网格以提高性能"""
         if not self.mesh or len(self.mesh.indices) <= self.max_triangles * 3:
             return
 
-        # 简单的顶点聚类简化算法
-        # 对于每个三角形，我们只保留其中的一部分
+        original_count = len(self.mesh.indices) // 3
+
+        # 使用优化器进行智能简化
+        try:
+            new_vertices, new_indices = optimize_mesh(
+                self.mesh.vertices,
+                self.mesh.indices,
+                self.max_triangles
+            )
+
+            self.mesh.vertices = new_vertices
+            self.mesh.indices = new_indices
+
+            # 重新计算法向量
+            self._update_normals()
+
+        except Exception as e:
+            print(f"高级简化失败，使用简单方法: {e}")
+            # 回退到简单方法
+            self._simplify_mesh_simple()
+
+    def _simplify_mesh_simple(self):
+        """简单的网格简化（备用方法）"""
+        if not self.mesh or len(self.mesh.indices) <= self.max_triangles * 3:
+            return
+
+        # 简单的均匀抽取算法
         step = max(1, len(self.mesh.indices) // (self.max_triangles * 3))
 
         simplified_indices = []
         for i in range(0, len(self.mesh.indices), step * 3):
             if len(simplified_indices) // 3 >= self.max_triangles:
                 break
-            # 复制一个三角形
             triangle_indices = self.mesh.indices[i:i+3]
             simplified_indices.extend(triangle_indices)
 
         self.mesh.indices = simplified_indices
-        print(f"网格简化完成: 从 {len(self.mesh.indices) // 3} 减少到 {len(simplified_indices) // 3} 三角形")
+
+    def _update_normals(self):
+        """更新网格法向量"""
+        if not self.mesh:
+            return
+
+        # 为每个顶点计算平均法向量
+        vertex_normals = {}
+        face_counts = {}
+
+        # 计算每个面的法向量
+        for i in range(0, len(self.mesh.indices), 3):
+            v1_idx = self.mesh.indices[i]
+            v2_idx = self.mesh.indices[i + 1]
+            v3_idx = self.mesh.indices[i + 2]
+
+            if (v1_idx < len(self.mesh.vertices) and
+                v2_idx < len(self.mesh.vertices) and
+                v3_idx < len(self.mesh.vertices)):
+
+                v1 = np.array(self.mesh.vertices[v1_idx])
+                v2 = np.array(self.mesh.vertices[v2_idx])
+                v3 = np.array(self.mesh.vertices[v3_idx])
+
+                # 计算法向量
+                normal = np.cross(v2 - v1, v3 - v1)
+                length = np.linalg.norm(normal)
+                if length > 0:
+                    normal = normal / length
+
+                    # 累加到每个顶点
+                    for v_idx in [v1_idx, v2_idx, v3_idx]:
+                        if v_idx not in vertex_normals:
+                            vertex_normals[v_idx] = np.zeros(3)
+                            face_counts[v_idx] = 0
+                        vertex_normals[v_idx] += normal
+                        face_counts[v_idx] += 1
+
+        # 平均化法向量
+        for v_idx in vertex_normals:
+            if face_counts[v_idx] > 0:
+                vertex_normals[v_idx] /= face_counts[v_idx]
+                vertex_normals[v_idx] /= np.linalg.norm(vertex_normals[v_idx])
+
+        # 更新网格法向量
+        self.mesh.normals = []
+        for i in range(len(self.mesh.vertices)):
+            if i in vertex_normals:
+                self.mesh.normals.append(tuple(vertex_normals[i]))
+            else:
+                self.mesh.normals.append((0.0, 0.0, 1.0))  # 默认法向量
 
     def _init_vbo(self):
         """初始化Vertex Buffer Object"""
