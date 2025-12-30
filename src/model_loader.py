@@ -54,18 +54,52 @@ class STLLoader(ModelLoader):
     def _is_ascii_stl(self, file_path: str) -> bool:
         """检查是否为ASCII格式的STL文件"""
         try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
-                first_line = f.readline().strip().lower()
-                return first_line.startswith('solid')
-        except:
+            with open(file_path, 'rb') as f:
+                # 读取前200个字节来检测格式
+                header = f.read(200)
+
+                # 检查是否以 "solid" 开头（ASCII格式）
+                if not header.startswith(b'solid'):
+                    return False
+
+                # 对于以 "solid" 开头的文件，需要进一步检查是否包含二进制数据
+                # 检查前200字节中是否有非ASCII可打印字符（除了空格和换行）
+                try:
+                    text_sample = header.decode('ascii')
+                    # 检查是否包含二进制数据特征（非打印字符）
+                    for char in text_sample:
+                        if not (char.isprintable() or char in '\r\n\t'):
+                            # 如果发现非打印字符，可能是混合格式，倾向于当作二进制处理
+                            return False
+                except UnicodeDecodeError:
+                    # 如果无法用ASCII解码，肯定是二进制格式
+                    return False
+
+                # 检查是否包含典型的ASCII STL结构
+                text_lower = text_sample.lower()
+                if 'facet normal' in text_lower and 'vertex' in text_lower:
+                    return True
+
+                # 如果只是以 "solid" 开头但没有其他STL结构，可能是二进制格式的伪装
+                return False
+
+        except Exception:
             return False
 
     def _load_ascii_stl(self, file_path: str) -> Mesh:
         """加载ASCII格式的STL文件"""
         mesh = Mesh()
 
-        with open(file_path, 'r') as f:
-            lines = f.readlines()
+        try:
+            with open(file_path, 'r', encoding='utf-8', errors='replace') as f:
+                lines = f.readlines()
+        except UnicodeDecodeError:
+            # 如果UTF-8失败，尝试其他编码
+            try:
+                with open(file_path, 'r', encoding='latin-1') as f:
+                    lines = f.readlines()
+            except:
+                raise Exception("无法读取STL文件：编码错误")
 
         i = 0
         while i < len(lines):

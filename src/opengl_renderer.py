@@ -110,6 +110,8 @@ class OpenGLRenderer:
         # 渲染网格
         if self.mesh:
             self._render_mesh()
+        else:
+            self._render_welcome_message()
 
     def _render_mesh(self):
         """渲染网格"""
@@ -130,6 +132,44 @@ class OpenGLRenderer:
                     glVertex3f(*vertex)
 
         glEnd()
+
+    def _render_welcome_message(self):
+        """渲染欢迎信息"""
+        # 设置2D投影用于文字渲染
+        glMatrixMode(GL_PROJECTION)
+        glPushMatrix()
+        glLoadIdentity()
+        glOrtho(0, 1, 0, 1, -1, 1)
+
+        glMatrixMode(GL_MODELVIEW)
+        glPushMatrix()
+        glLoadIdentity()
+
+        # 禁用深度测试用于文字渲染
+        glDisable(GL_DEPTH_TEST)
+
+        # 设置颜色为白色
+        glColor3f(1.0, 1.0, 1.0)
+
+        # 简单绘制一些几何图形作为占位符
+        glBegin(GL_QUADS)
+        # 绘制一个简单的网格背景
+        glColor3f(0.1, 0.1, 0.1)
+        for i in range(10):
+            for j in range(10):
+                if (i + j) % 2 == 0:
+                    glVertex2f(i * 0.1, j * 0.1)
+                    glVertex2f((i + 1) * 0.1, j * 0.1)
+                    glVertex2f((i + 1) * 0.1, (j + 1) * 0.1)
+                    glVertex2f(i * 0.1, (j + 1) * 0.1)
+        glEnd()
+
+        # 恢复状态
+        glEnable(GL_DEPTH_TEST)
+        glMatrixMode(GL_PROJECTION)
+        glPopMatrix()
+        glMatrixMode(GL_MODELVIEW)
+        glPopMatrix()
 
     def rotate(self, delta_x: float, delta_y: float):
         """旋转模型"""
