@@ -51,6 +51,41 @@ conda activate stl_viewer
 python main.py
 ```
 
+### 模型优化器（命令行工具）
+
+项目包含一个独立的命令行模型优化器，用于减面操作：
+
+```bash
+# 基本用法
+python src/model_optimizer.py input.stl output.stl
+
+# 指定目标三角形数量
+python src/model_optimizer.py input.stl output.stl -t 50000
+
+# 强制覆盖输出文件
+python src/model_optimizer.py input.stl output.stl -f
+
+# 查看帮助
+python src/model_optimizer.py --help
+```
+
+#### 参数说明
+
+- `input`: 输入模型文件路径 (STL/OBJ)
+- `output`: 输出模型文件路径 (STL/OBJ)
+- `-t, --triangles`: 目标三角形数量 (默认: 50000)
+- `-f, --force`: 强制覆盖输出文件
+
+#### 示例
+
+```bash
+# 将复杂模型简化到1万个三角形
+python src/model_optimizer.py models/gun.stl models/gun_simple.stl -t 10000 -f
+
+# 将OBJ文件转换为简化版本
+python src/model_optimizer.py models/sphere.obj models/sphere_simple.obj -t 100
+```
+
 ## 使用方法
 
 ### 运行查看器
