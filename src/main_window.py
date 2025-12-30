@@ -5,8 +5,9 @@ import sys
 import os
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QHBoxLayout, QPushButton, QLabel, QFileDialog,
-                             QOpenGLWidget, QMessageBox, QSizePolicy)
+                             QOpenGLWidget, QMessageBox, QSizePolicy, QProgressBar)
 from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtWidgets import QApplication
 from PyQt5.QtGui import QMouseEvent, QWheelEvent
 from OpenGL.GL import *
 from OpenGL.GLUT import *
@@ -148,6 +149,23 @@ class MainWindow(QMainWindow):
         """)
         toolbar_layout.addWidget(self.info_label)
 
+        # 加载进度条
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setVisible(False)
+        self.progress_bar.setMaximumWidth(200)
+        self.progress_bar.setMaximumHeight(20)
+        self.progress_bar.setStyleSheet("""
+            QProgressBar {
+                border: 1px solid #cccccc;
+                border-radius: 3px;
+                text-align: center;
+            }
+            QProgressBar::chunk {
+                background-color: #0078d4;
+            }
+        """)
+        toolbar_layout.addWidget(self.progress_bar)
+
         main_layout.addWidget(toolbar_widget)
 
         # 创建OpenGL渲染控件（主要显示区域）
@@ -249,21 +267,40 @@ class MainWindow(QMainWindow):
     def load_model(self, file_path: str):
         """加载3D模型"""
         try:
+            # 显示进度条
+            self.progress_bar.setVisible(True)
+            self.progress_bar.setValue(0)
+            self.progress_bar.setFormat("准备加载...")
+            QApplication.processEvents()  # 允许UI更新
+
             loader = get_loader_for_file(file_path)
             if not loader:
                 QMessageBox.warning(self, '错误', f'不支持的文件格式: {os.path.splitext(file_path)[1]}')
+                self.progress_bar.setVisible(False)
                 return
 
+            file_name = os.path.basename(file_path)
             print(f"Loading model: {file_path}")
+            self.progress_bar.setFormat(f"加载 {file_name}...")
+            QApplication.processEvents()
+
+            # 加载模型（可能耗时）
             mesh = loader.load(file_path)
+            self.progress_bar.setValue(75)
+            QApplication.processEvents()
 
             if not mesh.vertices:
                 QMessageBox.warning(self, '错误', '模型文件为空或无效')
+                self.progress_bar.setVisible(False)
                 return
 
+            self.progress_bar.setFormat("准备渲染...")
+            QApplication.processEvents()
+
+            # 设置渲染器（耗时操作）
             self.gl_widget.renderer.set_mesh(mesh)
             self.current_file = file_path
-            file_name = os.path.basename(file_path)
+
             self.file_label.setText(f'📄 {file_name}')
 
             # 更新状态栏信息
@@ -272,9 +309,17 @@ class MainWindow(QMainWindow):
             self.model_info_label.setText(f"顶点: {vertex_count:,} | 三角形: {triangle_count:,}")
             self.info_label.setText(f"已加载 {file_name}")
 
+            self.progress_bar.setValue(100)
+            self.progress_bar.setFormat("加载完成")
+            QApplication.processEvents()
+
             print(f"Successfully loaded model with {vertex_count} vertices, {triangle_count} triangles")
 
+            # 短暂显示完成状态后隐藏进度条
+            QTimer.singleShot(1500, lambda: self.progress_bar.setVisible(False))
+
         except Exception as e:
+            self.progress_bar.setVisible(False)
             QMessageBox.critical(self, '错误', f'加载模型失败: {str(e)}')
             print(f"Error loading model: {e}")
 
